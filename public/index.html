@@ -925,10 +925,10 @@ function memberCard(m){
 }
 function memberMarquee(){
   const rows=S.labels.map((l,i)=>{
-    // 사진을 직접 올린 멤버만 상단 사진 줄에 보여줌 (사진 없는 멤버는 숨김)
-    const mem=S.members.filter(m=>m.labelId===l.id&&(m.mqPhoto||m.photo)).sort((a,b)=>(a.order??99)-(b.order??99));
+    // '멤버 페이지 상단 사진'을 올린 멤버만 보여줌 (원형 프로필 사진만 있거나 사진 없는 멤버는 숨김)
+    const mem=S.members.filter(m=>m.labelId===l.id&&m.mqPhoto).sort((a,b)=>(a.order??99)-(b.order??99));
     if(!mem.length) return '';
-    const card=(m,dup)=>{const ph=m.mqPhoto||m.photo; return `<button class="mq-card" style="--lc:${esc(l.color)}" data-act="jumpMember" data-id="${esc(m.id)}" ${dup?'tabindex="-1" aria-hidden="true"':`aria-label="${esc(m.name)} 위치로 이동"`}>${ph?`<img src="${blob(ph)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="mq-init">${initial(m.name)}</span>`}<span class="mq-cap"><small>#${esc(l.name)}</small><b>${esc(m.name)}</b></span>${isLive(m)?'<span class="badge-live mq-live">LIVE</span>':''}</button>`;};
+    const card=(m,dup)=>{const ph=m.mqPhoto; return `<button class="mq-card" style="--lc:${esc(l.color)}" data-act="jumpMember" data-id="${esc(m.id)}" ${dup?'tabindex="-1" aria-hidden="true"':`aria-label="${esc(m.name)} 위치로 이동"`}>${ph?`<img src="${blob(ph)}" alt="" loading="lazy" onerror="this.remove()">`:`<span class="mq-init">${initial(m.name)}</span>`}<span class="mq-cap"><small>#${esc(l.name)}</small><b>${esc(m.name)}</b></span>${isLive(m)?'<span class="badge-live mq-live">LIVE</span>':''}</button>`;};
     let base=mem; while(base.length<8) base=base.concat(mem);
     const track=base.map(m=>card(m,false)).join(''), track2=base.map(m=>card(m,true)).join('');
     const dur=Math.max(40,base.length*4.5);
