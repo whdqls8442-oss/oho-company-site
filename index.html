@@ -202,8 +202,10 @@ h3{font-size:18px}
 .sx-dates input[type=date]{width:auto;padding:7px 10px;font-size:14px}
 .sx-period{font-size:19px;text-align:center}
 .sx-raw{display:block;font-size:11.5px;color:var(--mute);margin-top:2px}
+.sx-dt{color:var(--ink);opacity:.75}
+.sx-tm{display:block;font-size:11.5px;font-weight:500;color:var(--mute);text-align:right;white-space:nowrap}
 .sx-dup{font-style:normal;font-size:11px;color:var(--faint);margin-left:2px}
-.sx-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:30px}
+.sx-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:30px}
 .sx-kpis>div{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--surface)}
 .sx-kpis small{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mute)}
 .sx-kpis b{display:block;font-size:26px;line-height:1.2;margin-top:4px;font-variant-numeric:tabular-nums}
@@ -229,9 +231,10 @@ h3{font-size:18px}
 .sx-days{font-size:12px;color:var(--mute)}
 .sx-cnt{flex:none;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .sx-cnt span{display:flex;align-items:center}
-.sx-cnt b{font-size:22px;color:var(--ink);min-width:3.2ch;text-align:right}
+.sx-cnt b{font-size:22px;color:var(--ink);min-width:3.2ch;text-align:right;line-height:1.15}
 .sx-cnt small{font-size:12px;font-weight:500;color:var(--mute);margin-left:2px}
-@media (max-width:640px){.sx-kpis{grid-template-columns:repeat(2,1fr)}.sx-cnt span{display:none}.sx-cnt b{font-size:19px}}
+@media (max-width:900px){.sx-kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:640px){.sx-kpis{grid-template-columns:repeat(2,1fr)}.sx-cnt>span{display:none}.sx-cnt b{font-size:19px}}
 .li-av{position:relative;flex:none;display:block}
 .li-pbadge{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:6px;background:#fff;padding:2px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .li-pbadge svg,.li-pbadge img{display:block;width:100%;height:100%}
@@ -1070,6 +1073,7 @@ function statPreset(k){
   if(k==='30') return [addDays(today,-29),today];
   return null;
 }
+function fmtDur(ms,big){ const m=Math.round((ms||0)/60000); if(m<10) return big?'0<em>분</em>':'10분 미만'; const h=Math.floor(m/60), mm=m%60; return big?`${h?`${h}<em>시간</em> `:''}${mm||!h?`${mm}<em>분</em>`:''}`:`${h?h+'시간':''}${h&&mm?' ':''}${mm||!h?mm+'분':''}`; }
 function fmtMD(d){ const [,m,dd]=d.split('-').map(Number); return `${m}/${dd}`; }
 function fmtRange(a,b){ const f=(d)=>{ const [y,m,dd]=d.split('-').map(Number); return `${y}년 ${m}월 ${dd}일`; }; return a===b?f(a):`${f(a)} ~ ${f(b)}`; }
 async function loadStats(quiet){
@@ -1090,10 +1094,11 @@ function viewStats(){
   // 멤버/레이블별 집계 — 같은 날(한국 시간) 여러 번 켜도 1회로 셈
   const by={};
   for(const x of [...st.sessions].sort((a,b)=>a.b-b.b)){
-    const o=by[x.m]||(by[x.m]={yt:0,soop:0,etc:0,raw:0,days:{}}); const d=kstDate(x.b);
-    o.raw++;
-    if(o.days[d]){ o.days[d].n++; continue; }
-    o.days[d]={n:1,p:x.p}; // 그날 첫 방송 플랫폼으로 분류
+    const o=by[x.m]||(by[x.m]={yt:0,soop:0,etc:0,raw:0,ms:0,ytMs:0,soopMs:0,days:{}}); const d=kstDate(x.b);
+    const ms=Math.max(0,(x.e||x.b)-x.b); // 방송 시간 (시작~마지막으로 방송 중 확인된 시각)
+    o.raw++; o.ms+=ms; if(x.p==='youtube') o.ytMs+=ms; else if(x.p==='soop') o.soopMs+=ms;
+    if(o.days[d]){ o.days[d].n++; o.days[d].ms+=ms; continue; }
+    o.days[d]={n:1,p:x.p,ms}; // 그날 첫 방송 플랫폼으로 분류
     if(x.p==='youtube') o.yt++; else if(x.p==='soop') o.soop++; else o.etc++;
   }
   const tot=(o)=>o?o.yt+o.soop+o.etc:0;
@@ -1102,14 +1107,15 @@ function viewStats(){
   const all=memOs.reduce((s,o)=>s+tot(o),0), raw=memOs.reduce((s,o)=>s+o.raw,0);
   const ytN=memOs.reduce((s,o)=>s+o.yt,0), soopN=memOs.reduce((s,o)=>s+o.soop,0);
   const active=memOs.filter(o=>tot(o)).length;
+  const allMs=memOs.reduce((s,o)=>s+o.ms,0), ytMs=memOs.reduce((s,o)=>s+o.ytMs,0), soopMs=memOs.reduce((s,o)=>s+o.soopMs,0);
   const ic=(k)=>`<span class="sx-ic">${PICON[k]}</span>`;
-  const dayList=(o)=>Object.keys(o.days).sort().map(d=>{ const lbl=sameMonth?`${+d.slice(8)}일`:fmtMD(d); return o.days[d].n>1?`${lbl}<em class="sx-dup">(${o.days[d].n}번 켬)</em>`:lbl; }).join(' · ');
+  const dayList=(o)=>Object.keys(o.days).sort().map(d=>{ const lbl=sameMonth?`${+d.slice(8)}일`:fmtMD(d); return `${lbl} <span class="sx-dt">${fmtDur(o.days[d].ms)}</span>${o.days[d].n>1?`<em class="sx-dup">(${o.days[d].n}번 켬)</em>`:''}`; }).join(' · ');
   const row=(name,photo,o,max,extra='',on=false)=>{ const n=tot(o); return `<div class="sx-row${n?'':' zero'}">
       <span class="sx-av">${photo?`<img src="${esc(photo)}" alt="" onerror="this.remove()">`:''}<i>${initial(name)}</i></span>
       <div class="sx-main"><div class="sx-name"><b>${esc(name)}</b>${extra}${on?'<span class="badge-live">LIVE</span>':''}</div>
         <div class="sx-bar"><span style="width:${n&&max?Math.max(4,n/max*100):0}%"></span></div>
         <div class="sx-days">${n?'방송한 날: '+dayList(o):'이 기간 방송 기록 없음'}</div></div>
-      <div class="sx-cnt">${o&&o.yt?`<span>${ic('유튜브')}${o.yt}</span>`:''}${o&&o.soop?`<span>${ic('SOOP')}${o.soop}</span>`:''}${o&&o.etc?`<span>기타 ${o.etc}</span>`:''}<b>${n}<small>회</small></b></div>
+      <div class="sx-cnt">${o&&o.yt?`<span>${ic('유튜브')}${o.yt}</span>`:''}${o&&o.soop?`<span>${ic('SOOP')}${o.soop}</span>`:''}${o&&o.etc?`<span>기타 ${o.etc}</span>`:''}<b>${n}<small>회</small>${n?`<span class="sx-tm">약 ${fmtDur(o.ms)}</span>`:''}</b></div>
     </div>`; };
   const groups=[...S.labels.map(l=>({l,mem:S.members.filter(m=>m.labelId===l.id)})), {l:null,mem:S.members.filter(m=>!label(m.labelId))}].filter(g=>g.mem.length||(g.l&&by['label:'+g.l.id]));
   const sections=groups.map(g=>{
@@ -1118,7 +1124,7 @@ function viewStats(){
     const off=g.l&&by['label:'+g.l.id];
     const sum=mem.reduce((s,m)=>s+tot(by[m.id]),0);
     return `<section class="sx-sec" style="--lc:${esc(g.l?.color||'#c9a45c')}">
-      <div class="sx-head">${g.l?seal(g.l):''}<h2>${esc(g.l?g.l.name:'레이블 미지정')}</h2><span class="sx-sum">멤버 방송 <b>${sum}</b>회</span></div>
+      <div class="sx-head">${g.l?seal(g.l):''}<h2>${esc(g.l?g.l.name:'레이블 미지정')}</h2><span class="sx-sum">멤버 방송 <b>${sum}</b>회 · 약 ${fmtDur(mem.reduce((s,m)=>s+(by[m.id]?.ms||0),0))}</span></div>
       ${off?row(g.l.name+' 공식 채널',(S.ytLabels||{})[g.l.id]?.photo||'',off,Math.max(max,tot(off)),'<span class="sx-off">공식</span>'):''}
       ${mem.map(m=>row(m.name,mPhoto(m),by[m.id],max,'',isLive(m))).join('')}
     </section>`; }).join('');
@@ -1130,9 +1136,9 @@ function viewStats(){
       <b class="sx-period">${fmtRange(S.statFrom,S.statTo)}</b>
     </div>
     ${st.loading?`<p class="lead" style="text-align:center">불러오는 중…</p>`:st.err?`<div class="note-box">${esc(st.err)}</div>`:`
-    <div class="sx-kpis"><div><small>총 방송</small><b>${all}<em>회</em></b>${raw>all?`<span class="sx-raw">실제로 켠 횟수 ${raw}번</span>`:''}</div><div><small>방송한 멤버</small><b>${active}<em>/ ${S.members.length}명</em></b></div><div><small>${ic('유튜브')}유튜브</small><b>${ytN}<em>회</em></b></div><div><small>${ic('SOOP')}SOOP</small><b>${soopN}<em>회</em></b></div></div>
+    <div class="sx-kpis"><div><small>총 방송</small><b>${all}<em>회</em></b>${raw>all?`<span class="sx-raw">실제로 켠 횟수 ${raw}번</span>`:''}</div><div><small>방송한 멤버</small><b>${active}<em>/ ${S.members.length}명</em></b></div><div><small>총 방송 시간</small><b>${fmtDur(allMs,true)}</b><span class="sx-raw">데이터 반영상 오차가 있을 수 있어요</span></div><div><small>${ic('유튜브')}유튜브</small><b>${ytN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(ytMs)}</span></div><div><small>${ic('SOOP')}SOOP</small><b>${soopN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(soopMs)}</span></div></div>
     ${sections}`}
-    <div class="note-box" style="margin-top:28px;font-size:13px">같은 날(한국 시간 기준) 방송을 여러 번 켜도 <b>1회</b>로 세요. 그날 처음 켠 방송의 플랫폼(유튜브/SOOP)으로 분류해요. 자정을 넘긴 방송은 시작한 날로 세요.${st.sinceDay?` 기록은 ${esc(fmtRange(st.sinceDay,st.sinceDay))}부터 쌓여 있어요.`:''}</div>`;
+    <div class="note-box" style="margin-top:28px;font-size:13px">같은 날(한국 시간 기준) 방송을 여러 번 켜도 <b>1회</b>로 세요. 그날 처음 켠 방송의 플랫폼(유튜브/SOOP)으로 분류해요. 자정을 넘긴 방송은 시작한 날로 세요.<br><b>방송 시간 안내:</b> 방송 중인지 약 10분마다 확인해서 기록하기 때문에, 데이터 반영상 실제 방송 시간과 10~20분 정도 오차가 날 수 있어요. 같은 날 여러 번 켠 방송은 시간을 모두 합쳐서 보여줘요. 지금 방송 중인 멤버는 현재까지 시간만 잡혀요.${st.sinceDay?` 기록은 ${esc(fmtRange(st.sinceDay,st.sinceDay))}부터 쌓여 있어요.`:''}</div>`;
 }
 
 /* 5. board */
