@@ -1,6 +1,6 @@
 // GET /api/livestats → 방송 기록 (월별 방송 횟수 통계용)
 // - 누가 호출하든 1분에 한 번씩 "지금 방송 중인 멤버"를 기록 (유튜브 영상 번호 / SOOP 방송 번호 단위로 1회)
-// - 관리자가 ?month=2026-10 으로 부르면 그 달 기록을 돌려줌
+// - 관리자가 ?from=2026-10-01&to=2026-10-31 (또는 ?month=2026-10) 으로 부르면 그 기간 기록을 돌려줌
 // - api/youtube.js 는 건드리지 않고, 그 결과(저장소에 남긴 값)만 읽어서 씀
 const { loadData, getJSON, setJSON, redis, send, isAdmin } = require('./_lib');
 
@@ -69,8 +69,10 @@ async function tick(req) {
   if (changed) await setJSON(LOG_KEY, { s });
 }
 
-// 한국 시간 기준 'YYYY-MM'
+// 한국 시간 기준 'YYYY-MM' / 'YYYY-MM-DD'
 const kstMonth = (t) => new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 7);
+const kstDate = (t) => new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 module.exports = async (req, res) => {
   try {
@@ -80,14 +82,27 @@ module.exports = async (req, res) => {
 
     const url = new URL(req.url, 'http://x');
     const month = url.searchParams.get('month');
-    if (!month) return send(res, 200, { ok: true }, { 'Cache-Control': 'no-store' });
+    const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+    if (!month && !from) return send(res, 200, { ok: true }, { 'Cache-Control': 'no-store' });
     if (!isAdmin(req)) return send(res, 401, { error: '관리자만 볼 수 있어요' });
-    if (!/^\d{4}-\d{2}$/.test(month)) return send(res, 400, { error: '달 형식이 맞지 않아요' });
+
+    // ?from=2026-11-01&to=2026-11-30 (한국 날짜, 양끝 포함) 또는 예전 방식 ?month=2026-11
+    let inRange;
+    if (from) {
+      const t = to || from;
+      if (!DAY_RE.test(from) || !DAY_RE.test(t)) return send(res, 400, { error: '날짜 형식이 맞지 않아요' });
+      const [a, b] = from <= t ? [from, t] : [t, from];
+      inRange = (x) => { const d = kstDate(x.b); return d >= a && d <= b; };
+    } else {
+      if (!/^\d{4}-\d{2}$/.test(month)) return send(res, 400, { error: '달 형식이 맞지 않아요' });
+      inRange = (x) => kstMonth(x.b) === month;
+    }
 
     const log = await getJSON(LOG_KEY, { s: {} });
-    const sessions = Object.values(log.s || {}).filter(x => kstMonth(x.b) === month)
-      .map(x => ({ m: x.m, p: x.p, b: x.b, e: x.e, t: x.t }));
-    const months = [...new Set(Object.values(log.s || {}).map(x => kstMonth(x.b)))].sort();
-    send(res, 200, { month, sessions, months, since: months[0] || null }, { 'Cache-Control': 'no-store' });
+    const all = Object.values(log.s || {});
+    const sessions = all.filter(inRange).map(x => ({ m: x.m, p: x.p, b: x.b, e: x.e, t: x.t }));
+    const months = [...new Set(all.map(x => kstMonth(x.b)))].sort();
+    const first = all.reduce((mn, x) => Math.min(mn, x.b), Infinity);
+    send(res, 200, { month, from, to, sessions, months, since: months[0] || null, sinceDay: isFinite(first) ? kstDate(first) : null }, { 'Cache-Control': 'no-store' });
   } catch (e) { send(res, 200, { error: String(e.message || e), sessions: [] }); }
 };
