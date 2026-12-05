@@ -1119,7 +1119,9 @@ function viewStats(){
     </div>`; };
   const groups=[...S.labels.map(l=>({l,mem:S.members.filter(m=>m.labelId===l.id)})), {l:null,mem:S.members.filter(m=>!label(m.labelId))}].filter(g=>g.mem.length||(g.l&&by['label:'+g.l.id]));
   const sections=groups.map(g=>{
-    const mem=[...g.mem].sort((a,b)=>tot(by[b.id])-tot(by[a.id])||String(a.name).localeCompare(String(b.name),'ko'));
+    // 노출 순서: 방송횟수 → 방송시간 → 플랫폼(유튜브 → SOOP → 기타) → 이름
+    const plat=(o)=>!o||!tot(o)?3:o.yt&&o.yt>=o.soop?0:o.soop?1:o.yt?0:2;
+    const mem=[...g.mem].sort((a,b)=>tot(by[b.id])-tot(by[a.id])||(by[b.id]?.ms||0)-(by[a.id]?.ms||0)||plat(by[a.id])-plat(by[b.id])||String(a.name).localeCompare(String(b.name),'ko'));
     const max=Math.max(1,...mem.map(m=>tot(by[m.id])));
     const off=g.l&&by['label:'+g.l.id];
     const sum=mem.reduce((s,m)=>s+tot(by[m.id]),0);
@@ -1138,7 +1140,7 @@ function viewStats(){
     ${st.loading?`<p class="lead" style="text-align:center">불러오는 중…</p>`:st.err?`<div class="note-box">${esc(st.err)}</div>`:`
     <div class="sx-kpis"><div><small>총 방송</small><b>${all}<em>회</em></b>${raw>all?`<span class="sx-raw">실제로 켠 횟수 ${raw}번</span>`:''}</div><div><small>방송한 멤버</small><b>${active}<em>/ ${S.members.length}명</em></b></div><div><small>총 방송 시간</small><b>${fmtDur(allMs,true)}</b><span class="sx-raw">데이터 반영상 오차가 있을 수 있어요</span></div><div><small>${ic('유튜브')}유튜브</small><b>${ytN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(ytMs)}</span></div><div><small>${ic('SOOP')}SOOP</small><b>${soopN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(soopMs)}</span></div></div>
     ${sections}`}
-    <div class="note-box" style="margin-top:28px;font-size:13px">같은 날(한국 시간 기준) 방송을 여러 번 켜도 <b>1회</b>로 세요. 그날 처음 켠 방송의 플랫폼(유튜브/SOOP)으로 분류해요. 자정을 넘긴 방송은 시작한 날로 세요.<br><b>방송시간은 데이터 로딩주기 문제로 오차가 날 수 있습니다.</b>${st.sinceDay?` 기록은 ${esc(fmtRange(st.sinceDay,st.sinceDay))}부터 쌓여 있어요.`:''}</div>`;
+    <div class="note-box" style="margin-top:28px;font-size:13px">${esc((st.sinceDay||'2026-10-17').slice(2).replace(/-/g,'.'))}부터 반영<br>방송시간은 데이터 로딩주기 문제로 오차가 날 수 있습니다.<br>노출순서는 방송횟수, 시간, 플랫폼 순서로 반영되어 노출됩니다.</div>`;
 }
 
 /* 5. board */
