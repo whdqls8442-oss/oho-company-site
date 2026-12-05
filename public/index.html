@@ -212,6 +212,16 @@ h3{font-size:18px}
 .sx-kpis em{font-style:normal;font-size:13px;font-weight:500;color:var(--mute);margin-left:3px}
 .sx-ic{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .sx-ic svg,.sx-ic img{display:block;width:100%;height:100%}
+.sx-none{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:30px}
+.sx-nb{border:1px solid var(--line);border-top:3px solid var(--lc);border-radius:10px;padding:14px 16px;background:var(--surface)}
+.sx-nh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sx-nh .seal{width:28px;height:28px;font-size:12px}
+.sx-nh>b{font-size:16px}
+.sx-nh>span:last-child{margin-left:auto;font-size:13px;color:var(--mute)}
+.sx-nh span b{color:var(--ink);font-size:15px}
+.sx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.sx-chip{font-size:13.5px;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.sx-allon{margin:0;font-size:13px;color:var(--mute)}
 .sx-sec{margin-bottom:30px}
 .sx-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--lc);padding-bottom:10px;margin-bottom:4px}
 .sx-head .seal{width:34px;height:34px;font-size:13px}
@@ -1138,7 +1148,9 @@ function viewStats(){
       <b class="sx-period">${fmtRange(S.statFrom,S.statTo)}</b>
     </div>
     ${st.loading?`<p class="lead" style="text-align:center">불러오는 중…</p>`:st.err?`<div class="note-box">${esc(st.err)}</div>`:`
-    <div class="sx-kpis"><div><small>총 방송</small><b>${all}<em>회</em></b>${raw>all?`<span class="sx-raw">실제로 켠 횟수 ${raw}번</span>`:''}</div><div><small>방송한 멤버</small><b>${active}<em>/ ${S.members.length}명</em></b></div><div><small>총 방송 시간</small><b>${fmtDur(allMs,true)}</b><span class="sx-raw">데이터 반영상 오차가 있을 수 있어요</span></div><div><small>${ic('유튜브')}유튜브</small><b>${ytN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(ytMs)}</span></div><div><small>${ic('SOOP')}SOOP</small><b>${soopN}<em>회</em></b><span class="sx-raw">약 ${fmtDur(soopMs)}</span></div></div>
+    <div class="sx-none">${groups.map(g=>{ const none=g.mem.filter(m=>!tot(by[m.id])).sort((a,b)=>(a.order??99)-(b.order??99)||String(a.name).localeCompare(String(b.name),'ko'));
+      return `<div class="sx-nb" style="--lc:${esc(g.l?.color||'#c9a45c')}"><div class="sx-nh">${g.l?seal(g.l):''}<b>${esc(g.l?g.l.name:'레이블 미지정')}</b><span>방송 안 한 멤버 <b>${none.length}</b>명</span></div>
+        ${none.length?`<div class="sx-chips">${none.map(m=>`<span class="sx-chip">${esc(m.name)}</span>`).join('')}</div>`:`<p class="sx-allon">모든 멤버가 방송했어요</p>`}</div>`; }).join('')}</div>
     ${sections}`}
     <div class="note-box" style="margin-top:28px;font-size:13px">${esc((st.sinceDay||'2026-10-17').slice(2).replace(/-/g,'.'))}부터 반영<br>방송시간은 데이터 로딩주기 문제로 오차가 날 수 있습니다.<br>노출순서는 방송횟수, 시간, 플랫폼 순서로 반영되어 노출됩니다.</div>`;
 }
